@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>D3.js Charts - Chen Lexin</title>
+    
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/venn.js@0.2.20/venn.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px 40px;
+            background-color: #f9f9f9;
+        }
+        .chart-section {
+            background-color: #ffffff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            margin-bottom: 40px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            position: relative; /* For tooltip positioning */
+        }
+        .chart-container {
+            border: 1px solid #eee;
+            /* Center the SVG */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .notes-section {
+            background-color: #fdfdfd;
+            border-left: 4px solid #007bff;
+            padding: 0px 15px;
+            margin-top: 20px;
+        }
+
+        /* --- Chart 1 Styles --- */
+        .bar-solid {
+            fill: #fcd783; /* Light yellow/gold */
+            stroke: #666;
+            stroke-width: 1;
+            transition: opacity 0.2s ease-in-out; 
+        }
+        .bar-dashed {
+            fill: none;
+            stroke: #666;
+            stroke-width: 2;
+            stroke-dasharray: 5 5;
+            transition: opacity 0.2s ease-in-out; 
+        }
+        .bar-value-label {
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            font-weight: bold;
+            fill: #333;
+            text-anchor: middle;
+            pointer-events: none;
+            transition: opacity 0.2s ease-in-out;
+        }
+        .axis text {
+            font-size: 12px;
+            fill: #555;
+        }
+        .axis path, .axis line {
+            stroke: #666;
+        }
+
+        /* --- Chart 2 (Venn) Styles --- */
+        
+        /* This tooltip will be used for Chart 2 */
+        #venn-tooltip {
+            position: absolute;
+            background-color: #222;
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            pointer-events: none; /* Prevents tooltip from blocking mouse events */
+            opacity: 0;
+            transition: opacity 0.2s ease-in-out;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* Style the Venn diagram areas */
+        .venn-area path {
+            /* Smooth transition for Interaction */
+            transition: opacity 0.2s ease-in-out, stroke-width 0.2s ease-in-out;
+            stroke: #000;
+            stroke-opacity: 0.5;
+            stroke-width: 1px;
+        }
+        
+        /* Style for the intersection labels (I, II, III...) */
+        .venn-area text {
+            fill: #000;
+            font-weight: bold;
+            font-size: 18px;
+            font-family: 'Times New Roman', Times, serif;
+        }
+        
+        /* Style for the main set labels (Delete, Replace, Rewrite) */
+        .venn-circle text {
+            fill: #000;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        
+        /* Style for the external set labels */
+        .set-label {
+            fill: #000;
+            font-weight: bold;
+            font-size: 18px;
+            font-family: 'Times New Roman', Times, serif;
+            text-anchor: middle;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+        }
+        
+        /* Hover effects for Venn areas */
+        .venn-area:hover path {
+            stroke-width: 4px !important;
+            filter: brightness(1.3) drop-shadow(0 0 10px rgba(0,0,0,0.5));
+            transform: scale(1.05);
+        }
+        
+        .venn-area {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .venn-area path {
+            transition: all 0.3s ease;
+        }
+        
+        /* Animation class for scroll trigger */
+        .animate-in {
+            opacity: 1 !important;
+        }
+        
+        /* --- Chart 3 (Stacked Area) Styles --- */
+        .area-path {
+            opacity: 0.8;
+            transition: opacity 0.3s ease, filter 0.3s ease;
+        }
+        
+        .area-path:hover {
+            opacity: 1;
+            filter: brightness(1.1) drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+        }
+        
+        .legend-item-chart3 {
+            display: flex;
+            align-items: center;
+            margin-right: 20px;
+            margin-bottom: 5px;
+            cursor: pointer;
+            transition: opacity 0.3s ease;
+        }
+        
+        .legend-color-box {
+            width: 15px;
+            height: 15px;
+            margin-right: 8px;
+            border: 1px solid #333;
+        }
+        
+        .legend-text {
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        .chart3-legend {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        
+        .chart3-tooltip {
+            position: absolute;
+            background-color: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+        
+        /* --- Chart 4 (Function/PDF) Styles --- */
+        .function-curve {
+            fill: none;
+            stroke-width: 3px;
+            opacity: 0.9;
+            transition: stroke-width 0.3s ease, opacity 0.3s ease;
+        }
+        
+        .function-curve:hover {
+            stroke-width: 4px;
+            opacity: 1;
+        }
+        
+        .intersection-area {
+            opacity: 0.4;
+            transition: opacity 0.3s ease;
+        }
+        
+        .intersection-area:hover {
+            opacity: 0.6;
+        }
+        
+        .vertical-line {
+            stroke: #333;
+            stroke-width: 2px;
+            stroke-dasharray: 5,5;
+            opacity: 0.7;
+        }
+        
+        .chart4-tooltip {
+            position: absolute;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .function-legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 15px;
+            padding: 12px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        
+        .legend-item-chart4 {
+            display: flex;
+            align-items: center;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        .legend-line {
+            width: 30px;
+            height: 3px;
+            margin-right: 8px;
+            border-radius: 2px;
+        }
+        
+        /* --- Chart 5 (Optimization Route) Styles --- */
+        .grid-line {
+            stroke: #ccc;
+            stroke-width: 1px;
+            fill: none;
+        }
+        
+        .route-path {
+            fill: none;
+            stroke-width: 2px;
+            transition: stroke-width 0.3s ease, opacity 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .route-path:hover {
+            stroke-width: 3px;
+            opacity: 1 !important;
+        }
+        
+        .covered-space {
+            transition: opacity 0.5s ease;
+            pointer-events: none;
+        }
+        
+        .route-point {
+            transition: r 0.3s ease, stroke-width 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .route-point:hover {
+            r: 8;
+            stroke-width: 3px;
+        }
+        
+        .route-label {
+            font-family: 'Times New Roman', serif;
+            font-style: italic;
+            font-size: 14px;
+            font-weight: bold;
+            fill: #333;
+            text-anchor: middle;
+            dominant-baseline: middle;
+            transition: opacity 0.3s ease;
+        }
+        
+        .coverage-label, .no-coverage-label {
+            transition: opacity 0.3s ease;
+        }
+        
+        .arrow {
+            transition: opacity 0.3s ease, transform 0.2s ease;
+        }
+        
+        .optimization-tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            z-index: 1000;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="venn-tooltip"></div>
+    <div id="chart3-tooltip" class="chart3-tooltip"></div>
+    <div id="chart4-tooltip" class="chart4-tooltip"></div>
+    <div id="optimization-tooltip" class="optimization-tooltip"></div>
+
+    <section class="chart-section">
+        <h2>Chart 1: Cross Validation Accuracy (%)</h2>
+        <div id="chart-1" class="chart-container"></div>
+        <div class="notes-section">
+            <h3>How I Created This Chart</h3>
+            <p><strong>AI Assistant Used:</strong> ChatGPT (Free)</p>
+            <p><strong>What I Asked:</strong> I needed to create a grouped bar chart with some bars filled (solid) and others just outlined (dashed). ChatGPT explained I should use two scales - one for positioning the groups and another for positioning bars within each group.</p>
+            
+            <h4>Step-by-Step Process</h4>
+            <ol>
+                <li><strong>The Problem:</strong> I didn't know how to group bars together. ChatGPT taught me about "nested scales" - one scale for groups, another for bars inside groups.</li>
+                <li><strong>Data Setup:</strong> I organized my data with each category (BERT, RoBERTa, BART) having two values - one for solid bar and one for dashed bar.</li>
+                <li><strong>Positioning:</strong> I used D3's scaleBand() twice - first to position the three groups, then to position the two bars within each group.</li>
+                <li><strong>Making It Look Right:</strong> I created two CSS classes - one for filled bars (solid) and one for outlined bars (dashed).</li>
+                <li><strong>Adding Interactivity:</strong> When you hover over a group, all other groups fade out so you can focus on one.</li>
+                <li><strong>Animation:</strong> The bars start at zero height and grow upward when the page loads, which looks nice.</li>
+            </ol>
+        </div>
+    </section>
+
+    <section class="chart-section">
+        <h2>Chart 2: Venn Diagram</h2>
+        
+        <div id="chart-2" class="chart-container">
+            </div>
+
+        <div class="notes-section">
+            <h3>How I Created This Chart</h3>
+            <p><strong>AI Assistant Used:</strong> ChatGPT (Free)</p>
+            <p><strong>What I Asked:</strong> I wanted to make a Venn diagram with three circles, but instead of showing numbers, I needed Roman numerals (I, II, III, etc.). ChatGPT told me to use a library called venn.js to position the circles automatically, then change the labels myself.</p>
+            
+            <h4>Step-by-Step Process</h4>
+            <ol>
+                <li><strong>The Problem:</strong> The venn.js library shows numbers by default, but I needed Roman numerals. ChatGPT said to create a mapping object that connects each region to its Roman numeral.</li>
+                <li><strong>Organizing Data:</strong> I made a list (labelsData) that says "region I has value 10", "region II has value 8", etc.</li>
+                <li><strong>Calculating Sizes:</strong> The library needs the total size of each circle. So I added up the values - for example, the "Delete" circle = region I + region IV + region VI + region VII.</li>
+                <li><strong>Using the Library:</strong> I used venn.js to automatically position the three circles in the right places.</li>
+                <li><strong>Changing Labels:</strong> After the diagram was drawn, I found all the text labels and replaced them with my Roman numerals.</li>
+                <li><strong>Colors:</strong> I colored the circles purple, brown, and yellow to match the reference image.</li>
+                <li><strong>Interaction:</strong> When you hover over a region, it shows the value I assigned to it.</li>
+                <li><strong>Animation:</strong> The diagram fades in smoothly when you scroll to it.</li>
+            </ol>
+        </div>
+    </section>
+
+    <section class="chart-section">
+        <h2>Chart 3: Model Frequency Over Time</h2>
+        
+        <div id="chart-3" class="chart-container"></div>
+        
+        <div class="chart3-legend" id="chart3-legend"></div>
+        
+        <div class="notes-section">
+            <h3>How I Created This Chart</h3>
+            <p><strong>AI Assistant Used:</strong> ChatGPT (Free)</p>
+            <p><strong>What I Asked:</strong> I wanted overlapping transparent areas that show on top of each other, not stacked on top. At first I used D3's stack() function, but that made them pile up. ChatGPT explained I should draw each area separately from the same baseline, and make them see-through.</p>
+            
+            <h4>Step-by-Step Process</h4>
+            <ol>
+                <li><strong>The Problem:</strong> I didn't understand the difference between "stacked" (piled on top) and "overlapping" (on top of each other). ChatGPT explained: stacked means they add up, overlapping means they share the same starting point and you can see through them.</li>
+                <li><strong>Making Data:</strong> I created data for each year from 1980 to 2020, with values that match the patterns in the reference image.</li>
+                <li><strong>Drawing Areas:</strong> Instead of using stack(), I drew each area separately using d3.area(), all starting from the bottom of the chart.</li>
+                <li><strong>Making Them See-Through:</strong> I set the opacity to 0.5 (50% transparent) so you can see where areas overlap.</li>
+                <li><strong>Mouse Tracking:</strong> I added an invisible layer that follows your mouse and shows a vertical line at the year you're hovering over.</li>
+                <li><strong>Interaction:</strong> When you move your mouse, the chart figures out which area is closest and makes it brighter while dimming the others.</li>
+                <li><strong>Animation:</strong> When you scroll to this chart, the areas draw in from left to right like a curtain opening.</li>
+            </ol>
+            <p><em>Note: The values don't need to match exactly</em></p>
+        </div>
+    </section>
+
+    <section class="chart-section">
+        <h2>Chart 4: Probability Density Functions</h2>
+        
+        <div id="chart-4" class="chart-container"></div>
+        
+        <div class="function-legend" id="chart4-legend"></div>
+        
+        <div class="notes-section">
+            <h3>How I Created This Chart</h3>
+            <p><strong>AI Assistant Used:</strong> ChatGPT (Free)</p>
+            <p><strong>What I Asked:</strong> I needed to draw two bell-shaped curves (Gaussian probability functions) and shade the area where they overlap. ChatGPT told me to use the mathematical formula for a bell curve, create lots of points to make smooth curves, and use an area generator to shade the overlap.</p>
+            
+            <h4>Step-by-Step Process</h4>
+            <ol>
+                <li><strong>The Math:</strong> I used the bell curve formula that calculates probability density. It's a bit complex, but basically it creates that smooth bell shape.</li>
+                <li><strong>Making Smooth Curves:</strong> I created many points (from -2 to 5, every 0.01) so the curves look smooth, not jagged.</li>
+                <li><strong>Drawing the Lines:</strong> I used D3's line() function to connect all those points into smooth curves.</li>
+                <li><strong>Shading the Overlap:</strong> Where the two curves overlap, I shaded that area gray. I did this by finding the lower of the two curves at each point and filling that space.</li>
+                <li><strong>Adding a Grid:</strong> I added grid lines (like graph paper) so you can read the exact values easily.</li>
+                <li><strong>Mouse Interaction:</strong> When you move your mouse, it shows dots on both curves and tells you the exact values at that point.</li>
+                <li><strong>Animation:</strong> When you scroll to this chart, the curves draw from left to right, then the shaded area and dashed lines appear.</li>
+            </ol>
+        </div>
+    </section>
+
+    <section class="chart-section">
+        <h2>Chart 5: Optimization Route</h2>
+        
+        <div id="chart-5" class="chart-container"></div>
+        
+        <div class="notes-section">
+            <h3>How I Created This Chart</h3>
+            <p><strong>AI Assistant Used:</strong> ChatGPT (Free)</p>
+            <p><strong>What I Asked:</strong> I wanted to show an optimization path with a grid, a curved route, and arrows pointing along the path. ChatGPT suggested using SVG paths with curved lines (Bezier curves), and using a special function to position arrows along the curve.</p>
+            
+            <h4>Step-by-Step Process</h4>
+            <ol>
+                <li><strong>Making the Grid:</strong> I drew vertical and horizontal lines to create a grid background, like graph paper.</li>
+                <li><strong>Drawing the Curved Path:</strong> I used curved lines (Bezier curves) to make a smooth path from the start point to the destination, not just a straight line.</li>
+                <li><strong>Positioning Arrows:</strong> This was tricky! I used a function that finds points along the curved path, then calculated which direction each arrow should point by looking at the next point.</li>
+                <li><strong>Showing Coverage:</strong> I drew a wide light blue band (25 pixels wide) along the path to show the "covered space" area.</li>
+                <li><strong>Coordinate System:</strong> I made it so when you hover, it shows both pixel coordinates and grid coordinates (like "grid position 5, 12").</li>
+                <li><strong>Animation Sequence:</strong> Things appear in order: first the points, then the diagonal line, then the blue coverage area, then the arrows, and finally the labels.</li>
+                <li><strong>Interaction:</strong> When you hover over points or arrows, you see information about coordinates and the path.</li>
+            </ol>
+            <p><em>Note: The grid spacing doesn't need to match exactly</em></p>
+        </div>
+    </section>
+
+
+    <script>
+        
+        // --- Chart 1 Code: Grouped Bar Plot ---
+        { // Use a block to scope variables
+            const margin = { top: 70, right: 30, bottom: 60, left: 60 };
+            const width = 600 - margin.left - margin.right;
+            const height = 400 - margin.top - margin.bottom;
+
+            const data = [
+                { category: "BERT", solid: 74.4, dashed: 64.8 },
+                { category: "RoBERTa", solid: 81.9, dashed: 65.5 },
+                { category: "BART", solid: 73.1, dashed: 63.5 }
+            ];
+            const keys = ["solid", "dashed"];
+
+            const svg = d3.select("#chart-1")
+                .append("svg")
+                    .attr("width", width + margin.left + margin.right)
+                    .attr("height", height + margin.top + margin.bottom)
+                .append("g")
+                    .attr("transform", `translate(${margin.left}, ${margin.top})`);
+
+            const x0Scale = d3.scaleBand()
+                .domain(data.map(d => d.category))
+                .range([0, width])
+                .paddingInner(0.1);
+
+            const x1Scale = d3.scaleBand()
+                .domain(keys)
+                .range([0, x0Scale.bandwidth()])
+                .padding(0.05);
+
+            const yScale = d3.scaleLinear()
+                .domain([0, 100])
+                .range([height, 0]);
+
+            svg.append("g")
+                .attr("class", "axis y-axis")
+                .call(d3.axisLeft(yScale).tickValues([0, 100]));
+
+            svg.append("g")
+                .attr("class", "axis x-axis")
+                .attr("transform", `translate(0, ${height})`)
+                .call(d3.axisBottom(x0Scale));
+
+            svg.append("text")
+                .attr("x", width / 2)
+                .attr("y", -margin.top / 2 - 10)
+                .attr("text-anchor", "middle")
+                .style("font-size", "18px")
+                .style("font-weight", "bold")
+                .text("Cross Validation Accuracy (%)");
+
+            const categoryGroup = svg.selectAll(".category-group")
+                .data(data)
+                .enter()
+                .append("g")
+                    .attr("class", "category-group")
+                    .attr("transform", d => `translate(${x0Scale(d.category)}, 0)`)
+                    .on("mouseover", function(event, d) {
+                        d3.selectAll(".category-group").transition().duration(150).style("opacity", 0.3);
+                        d3.select(this).transition().duration(150).style("opacity", 1);
+                    })
+                    .on("mouseout", function() {
+                        d3.selectAll(".category-group").transition().duration(150).style("opacity", 1);
+                    });
+
+            categoryGroup.selectAll(".bar-rect")
+                .data(d => keys.map(key => ({ key: key, value: d[key], category: d.category })))
+                .enter()
+                .append("rect")
+                    .attr("class", d => d.key === "solid" ? "bar-solid" : "bar-dashed")
+                    .attr("x", d => x1Scale(d.key))
+                    .attr("width", x1Scale.bandwidth())
+                    .attr("y", height)
+                    .attr("height", 0)
+                    .transition()
+                    .duration(800)
+                    .delay((d, i) => i * 150)
+                    .attr("y", d => yScale(d.value))
+                    .attr("height", d => height - yScale(d.value));
+            
+            categoryGroup.selectAll(".bar-value-label")
+                .data(d => keys.map(key => ({ key: key, value: d[key], category: d.category })))
+                .enter()
+                .append("text")
+                    .attr("class", "bar-value-label")
+                    .attr("x", d => x1Scale(d.key) + x1Scale.bandwidth() / 2)
+                    .attr("y", height)
+                    .text(d => d.value)
+                    .transition()
+                    .duration(800)
+                    .delay((d, i) => i * 150)
+                    .attr("y", d => yScale(d.value) - 5);
+        } // End of Chart 1 block
+
+
+        // --- Chart 2 Code: Venn Diagram (UPDATED) ---
+        {
+            const width = 600;
+            const height = 400;
+
+            // 1. Define arbitrary values and the set labels
+            const labelsData = {
+                // Single Sets (Exclusive regions)
+                'Delete': { label: 'I', value: 10, description: 'Only Delete' },
+                'Replace': { label: 'II', value: 8, description: 'Only Replace' },
+                'Rewrite': { label: 'III', value: 9, description: 'Only Rewrite' },
+                
+                // Two-way Intersections (Exclusive regions)
+                'Delete,Replace': { label: 'IV', value: 5, description: 'Delete AND Replace' },
+                'Replace,Rewrite': { label: 'V', value: 3, description: 'Replace AND Rewrite' },
+                'Delete,Rewrite': { label: 'VI', value: 4, description: 'Delete AND Rewrite' },
+                
+                // Three-way Intersection (Exclusive region)
+                'Delete,Replace,Rewrite': { label: 'VII', value: 2, description: 'Delete AND Replace AND Rewrite' }
+            };
+
+            // 2. Create the data structure venn.js needs (Total sizes)
+            const vennSets = [
+                // Total Set Sizes
+                { sets: ['Delete'], size: labelsData['Delete'].value + labelsData['Delete,Replace'].value + labelsData['Delete,Rewrite'].value + labelsData['Delete,Replace,Rewrite'].value },
+                { sets: ['Replace'], size: labelsData['Replace'].value + labelsData['Delete,Replace'].value + labelsData['Replace,Rewrite'].value + labelsData['Delete,Replace,Rewrite'].value },
+                { sets: ['Rewrite'], size: labelsData['Rewrite'].value + labelsData['Replace,Rewrite'].value + labelsData['Delete,Rewrite'].value + labelsData['Delete,Replace,Rewrite'].value },
+                
+                // Intersection Sizes
+                { sets: ['Delete', 'Replace'], size: labelsData['Delete,Replace'].value + labelsData['Delete,Replace,Rewrite'].value },
+                { sets: ['Delete', 'Rewrite'], size: labelsData['Delete,Rewrite'].value + labelsData['Delete,Replace,Rewrite'].value },
+                { sets: ['Replace', 'Rewrite'], size: labelsData['Replace,Rewrite'].value + labelsData['Delete,Replace,Rewrite'].value },
+                
+                // 3-way Intersection Size
+                { sets: ['Delete', 'Replace', 'Rewrite'], size: labelsData['Delete,Replace,Rewrite'].value }
+            ];
+
+            const chart = venn.VennDiagram()
+                             .width(width)
+                             .height(height);
+
+            const vennDiv = d3.select("#chart-2");
+            vennDiv.datum(vennSets).call(chart);
+            
+            const tooltip = d3.select("#venn-tooltip");
+
+            // 3. UPDATED INTERACTION
+            vennDiv.selectAll(".venn-area")
+                .on("mouseover", function(event, d) {
+                    // Create the key used in labelsData (e.g., "Delete,Replace")
+                    const key = d.sets.sort().join(',');
+                    const data = labelsData[key];
+                    
+                    if (!data) return; 
+
+                    // Highlight the path
+                    d3.select(this).select("path")
+                        .style("stroke-width", 3);
+                    
+                    // Show and position tooltip
+                    tooltip.style("opacity", 1)
+                           .style("left", (event.pageX + 10) + "px")
+                           .style("top", (event.pageY - 20) + "px")
+                           .html(`
+                                <strong>Region ${data.label}: ${data.description}</strong><br>
+                                Arbitrary Value: ${data.value}
+                           `);
+                })
+                .on("mouseout", function(d) {
+                    // Remove highlight
+                    d3.select(this).select("path")
+                        .style("stroke-width", 1);
+                        
+                    // Hide tooltip
+                    tooltip.style("opacity", 0);
+                });
+
+            // 4. Customizing style and labels
+            vennDiv.selectAll(".venn-circle")
+                .select("path")
+                .style("fill-opacity", 0.5); 
+            
+            vennDiv.select(".venn-set-Delete").select("path").style("fill", "#c9c9e8"); 
+            vennDiv.select(".venn-set-Replace").select("path").style("fill", "#d6cccb"); 
+            vennDiv.select(".venn-set-Rewrite").select("path").style("fill", "#f0e5aa");
+
+            // Set the Roman numeral labels for intersections
+            vennDiv.selectAll(".venn-area text")
+                .text(d => {
+                    const key = d.sets.sort().join(',');
+                    return labelsData[key] ? labelsData[key].label : '';
+                });
+                
+            // 5. Add external set labels (Delete, Replace, Rewrite)
+            const svg = vennDiv.select("svg");
+            
+            // Get the positions of the circles to place labels outside
+            const deleteCircle = vennDiv.select(".venn-set-Delete");
+            const replaceCircle = vennDiv.select(".venn-set-Replace");
+            const rewriteCircle = vennDiv.select(".venn-set-Rewrite");
+            
+            // Add labels positioned outside the circles, equally spaced
+            svg.append("text")
+                .attr("class", "set-label delete-label")
+                .attr("x", 80)
+                .attr("y", 380)
+                .text("Delete");
+                
+            svg.append("text")
+                .attr("class", "set-label replace-label")
+                .attr("x", 300)
+                .attr("y", 50)
+                .text("Replace");
+                
+            svg.append("text")
+                .attr("class", "set-label rewrite-label")
+                .attr("x", 520)
+                .attr("y", 380)
+                .text("Rewrite");
+            
+            // 6. Enhanced hover interactions
+            vennDiv.selectAll(".venn-area")
+                .on("mouseover", function(event, d) {
+                    const key = d.sets.sort().join(',');
+                    const data = labelsData[key];
+                    
+                    if (!data) return; 
+
+                    // Highlight the path with dramatic styling
+                    d3.select(this).select("path")
+                        .style("stroke-width", 5)
+                        .style("stroke", "#ff6b35")
+                        .style("filter", "brightness(1.4) drop-shadow(0 0 15px rgba(255,107,53,0.6))")
+                        .style("transform", "scale(1.08)");
+                    
+                    // Dim other areas significantly
+                    vennDiv.selectAll(".venn-area")
+                        .filter(function() { return this !== event.currentTarget; })
+                        .style("opacity", 0.4)
+                        .style("filter", "blur(1px)");
+                    
+                    // Show enhanced tooltip
+                    tooltip.style("opacity", 1)
+                           .style("left", (event.pageX + 15) + "px")
+                           .style("top", (event.pageY - 30) + "px")
+                           .html(`
+                                <div style="font-size: 16px; margin-bottom: 5px;">
+                                    <strong>Region ${data.label}</strong>
+                                </div>
+                                <div style="margin-bottom: 3px;">${data.description}</div>
+                                <div style="color: #4CAF50; font-weight: bold;">Value: ${data.value}</div>
+                           `);
+                })
+                .on("mouseout", function(d) {
+                    // Reset all styling
+                    d3.select(this).select("path")
+                        .style("stroke-width", 1)
+                        .style("stroke", "#000")
+                        .style("filter", "none")
+                        .style("transform", "scale(1)");
+                    
+                    // Restore opacity and remove blur from all areas
+                    vennDiv.selectAll(".venn-area")
+                        .style("opacity", 1)
+                        .style("filter", "none");
+                        
+                    // Hide tooltip
+                    tooltip.style("opacity", 0);
+                })
+                .on("click", function(event, d) {
+                    // Add click interaction - could expand to show more details
+                    const key = d.sets.sort().join(',');
+                    const data = labelsData[key];
+                    if (data) {
+                        console.log(`Clicked on region ${data.label}: ${data.description}`);
+                        // You could add more interactive features here
+                    }
+                });
+            
+            // 7. Scroll-triggered animation setup
+            const chartSection = document.querySelector('#chart-2').closest('.chart-section');
+            
+            // Initial state - hide everything
+            svg.style("opacity", 0);
+            
+            // Intersection Observer for scroll detection
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        // Animate the main diagram
+                        svg.transition()
+                            .duration(1000)
+                            .style("opacity", 1);
+                        
+                        // Animate the set labels with staggered timing
+                        setTimeout(() => {
+                            svg.selectAll(".set-label")
+                                .transition()
+                                .duration(800)
+                                .delay((d, i) => i * 200)
+                                .style("opacity", 1);
+                        }, 500);
+                        
+                        // Stop observing once animation is triggered
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, {
+                threshold: 0.3 // Trigger when 30% of the element is visible
+            });
+            
+            // Start observing the chart section
+            observer.observe(chartSection);
+        }
+
+        // --- Chart 3 Code: Transparent Overlapping Area Chart ---
+        {
+            const margin = { top: 40, right: 40, bottom: 50, left: 50 };
+            const width = 850 - margin.left - margin.right;
+            const height = 250 - margin.top - margin.bottom;
+
+            // Data that matches the reference image pattern - individual values, not stacked
+            const data = [];
+            for (let year = 1980; year <= 2020; year++) {
+                const yearData = { year: year };
+                
+                // Set model (Light Green) - sporadic low frequencies (1-2) in late 1980s, mid-1990s, early 2000s
+                // Small peak around 2005, diminishes after 2010
+                if (year >= 1987 && year <= 1989) {
+                    yearData["Set model"] = 1 + Math.random() * 1;
+                } else if (year >= 1994 && year <= 1996) {
+                    yearData["Set model"] = 1 + Math.random() * 1;
+                } else if (year >= 2000 && year <= 2002) {
+                    yearData["Set model"] = 1 + Math.random() * 1;
+                } else if (year >= 2004 && year <= 2006) {
+                    yearData["Set model"] = 1.5 + Math.random() * 1; // peak around 2005
+                } else if (year > 2010) {
+                    yearData["Set model"] = Math.random() * 0.5; // diminishes after 2010
+                } else {
+                    yearData["Set model"] = 0;
+                }
+                
+                // Sequence model (Orange) - sporadic low frequencies, minor peaks around 1990 and 2005
+                if (year >= 1989 && year <= 1991) {
+                    yearData["Sequence model"] = 0.5 + Math.random() * 1; // peak around 1990
+                } else if (year >= 2004 && year <= 2006) {
+                    yearData["Sequence model"] = 0.5 + Math.random() * 1; // peak around 2005
+                } else {
+                    yearData["Sequence model"] = Math.random() * 0.5;
+                }
+                
+                // Vector model (Light Purple) - intermittent in 1980s-1990s, consistent from 2000
+                // Peaks around 2013-2014 (4-5) and 2017-2018 (4), declines after 2018
+                if (year < 2000) {
+                    yearData["Vector model"] = Math.random() * 1.5; // intermittent
+                } else if (year >= 2012 && year <= 2014) {
+                    yearData["Vector model"] = 4 + Math.random() * 1; // peak 2013-2014
+                } else if (year >= 2016 && year <= 2018) {
+                    yearData["Vector model"] = 3.5 + Math.random() * 1; // peak 2017-2018
+                } else if (year > 2018) {
+                    yearData["Vector model"] = 2 - (year - 2018) * 0.3; // declines after 2018
+                } else {
+                    yearData["Vector model"] = 1 + Math.random() * 2;
+                }
+                
+                // End-to-end (Pink) - very low sporadic in mid-1990s, significant rise around 2010
+                // Peak around 2014-2015 (5-6), dramatic peak around 2019 (almost 10), then sharp decline
+                if (year >= 1994 && year <= 1996) {
+                    yearData["End-to-end"] = Math.random() * 0.5; // very low sporadic
+                } else if (year >= 2010 && year < 2014) {
+                    yearData["End-to-end"] = (year - 2010) * 1.2 + Math.random() * 1; // rise from 2010
+                } else if (year >= 2014 && year <= 2015) {
+                    yearData["End-to-end"] = 5 + Math.random() * 1; // peak 2014-2015
+                } else if (year >= 2016 && year < 2019) {
+                    yearData["End-to-end"] = 3 + Math.random() * 2;
+                } else if (year === 2019) {
+                    yearData["End-to-end"] = 9 + Math.random() * 1; // dramatic peak around 2019
+                } else if (year === 2020) {
+                    yearData["End-to-end"] = 3; // sharp decline
+                } else {
+                    yearData["End-to-end"] = 0;
+                }
+                
+                data.push(yearData);
+            }
+
+            const keys = ["Set model", "Sequence model", "Vector model", "End-to-end"];
+            const colors = ["#90EE90", "#ffa366", "#DDA0DD", "#ff69b4"]; // Light green, orange, light purple, pink
+
+            // Create SVG
+            const svg = d3.select("#chart-3")
+                .append("svg")
+                .attr("width", width + margin.left + margin.right)
+                .attr("height", height + margin.top + margin.bottom)
+                .append("g")
+                .attr("transform", `translate(${margin.left}, ${margin.top})`);
+
+            // Scales
+            const xScale = d3.scaleLinear()
+                .domain([1980, 2020])
+                .range([0, width]);
+
+            const yScale = d3.scaleLinear()
+                .domain([0, 10])
+                .range([height, 0]);
+
+            // Area generator for individual (non-stacked) areas - from baseline to value
+            const area = d3.area()
+                .x(d => xScale(d.year))
+                .y0(height)  // Baseline at bottom
+                .y1(d => yScale(d.value))  // Top at the value
+                .curve(d3.curveMonotoneX);
+
+            // Tooltip
+            const tooltip = d3.select("#chart3-tooltip");
+            
+            // Add vertical dotted line for mouse tracking
+            const verticalLine = svg.append("line")
+                .attr("class", "mouse-line")
+                .style("stroke", "#666")
+                .style("stroke-width", "1px")
+                .style("stroke-dasharray", "2,2")
+                .style("opacity", 0);
+
+            // Add horizontal line to Y-axis
+            const horizontalLine = svg.append("line")
+                .attr("class", "horizontal-line")
+                .style("stroke", "#666")
+                .style("stroke-width", "1px")
+                .style("stroke-dasharray", "2,2")
+                .style("opacity", 0);
+
+            // Create clipping path for left-to-right animation
+            const clipPath = svg.append("defs")
+                .append("clipPath")
+                .attr("id", "chart3-clip")
+                .append("rect")
+                .attr("x", 0)
+                .attr("y", 0)
+                .attr("width", 0)
+                .attr("height", height);
+
+            // Create individual transparent areas (not stacked) for each key
+            const areaPaths = [];
+            keys.forEach((key, i) => {
+                const areaData = data.map(d => ({
+                    year: d.year,
+                    value: d[key]
+                }));
+
+                const areaPath = svg.append("path")
+                    .datum(areaData)
+                    .attr("class", "area-path")
+                    .attr("data-key", key)
+                    .attr("d", area)
+                    .style("fill", colors[i])
+                    .style("opacity", 0.5)  // Transparent to show overlaps
+                    .attr("clip-path", "url(#chart3-clip)");
+                
+                areaPaths.push(areaPath);
+            });
+
+            // Create data point circles for hover interaction
+            const hoverCircles = keys.map((key, i) => {
+                return svg.append("circle")
+                    .attr("class", "hover-circle")
+                    .attr("data-key", key)
+                    .attr("r", 0)
+                    .style("fill", colors[i])
+                    .style("stroke", "#fff")
+                    .style("stroke-width", "2px")
+                    .style("opacity", 0);
+            });
+
+            // Create connecting lines from data points to x-axis
+            const hoverLines = keys.map((key, i) => {
+                return svg.append("line")
+                    .attr("class", "hover-line")
+                    .attr("data-key", key)
+                    .style("stroke", colors[i])
+                    .style("stroke-width", "1.5px")
+                    .style("stroke-dasharray", "3,3")
+                    .style("opacity", 0);
+            });
+
+            // Add invisible overlay for mouse tracking
+            const overlay = svg.append("rect")
+                .attr("class", "overlay")
+                .attr("width", width)
+                .attr("height", height)
+                .style("fill", "none")
+                .style("pointer-events", "all")
+                .on("mousemove", function(event) {
+                    const [mouseX, mouseY] = d3.pointer(event, this);
+                    const year = Math.round(xScale.invert(mouseX));
+                    const dataPoint = data.find(d => d.year === year);
+                    
+                    if (dataPoint) {
+                        const xPos = xScale(year);
+                        
+                        // Show vertical line
+                        verticalLine
+                            .attr("x1", xPos)
+                            .attr("x2", xPos)
+                            .attr("y1", 0)
+                            .attr("y2", height)
+                            .style("opacity", 0.6);
+                        
+                        // Show data points and connecting lines for each area
+                        keys.forEach((key, i) => {
+                            const value = dataPoint[key];
+                            const yPos = yScale(value);
+                            
+                            // Update circle position and size
+                            hoverCircles[i]
+                                .attr("cx", xPos)
+                                .attr("cy", yPos)
+                                .transition()
+                                .duration(150)
+                                .attr("r", value > 0 ? 6 : 0)
+                                .style("opacity", value > 0 ? 1 : 0);
+                            
+                            // Update connecting line
+                            hoverLines[i]
+                                .attr("x1", xPos)
+                                .attr("x2", xPos)
+                                .attr("y1", yPos)
+                                .attr("y2", height)
+                                .transition()
+                                .duration(150)
+                                .style("opacity", value > 0 ? 0.5 : 0);
+                        });
+                        
+                        // Determine which area is being hovered over
+                        // Check which area's value is closest to the mouse Y position
+                        let closestArea = null;
+                        let minDistance = Infinity;
+                        keys.forEach((key, i) => {
+                            const value = dataPoint[key];
+                            if (value > 0) {
+                                const yPos = yScale(value);
+                                const distance = Math.abs(mouseY - yPos);
+                                if (distance < minDistance) {
+                                    minDistance = distance;
+                                    closestArea = i;
+                                }
+                            }
+                        });
+                        
+                        // Highlight hovered area and dim others
+                        areaPaths.forEach((path, i) => {
+                            if (i === closestArea) {
+                                path.transition()
+                                    .duration(200)
+                                    .style("opacity", 0.9)
+                                    .style("filter", "brightness(1.2)");
+                            } else {
+                                path.transition()
+                                    .duration(200)
+                                    .style("opacity", 0.3)
+                                    .style("filter", "brightness(0.8)");
+                            }
+                        });
+                        
+                        // Show tooltip with individual values
+                        let tooltipContent = `<div style="font-weight: bold; margin-bottom: 8px;">Year: ${year}</div>`;
+                        
+                        keys.forEach((key, i) => {
+                            const value = dataPoint[key];
+                            const color = colors[i];
+                            const isHighlighted = i === closestArea;
+                            tooltipContent += `
+                                <div style="margin: 3px 0; color: ${color}; ${isHighlighted ? 'font-weight: bold;' : ''}">
+                                    <span style="display: inline-block; width: 12px; height: 12px; background-color: ${color}; margin-right: 6px; opacity: ${isHighlighted ? '1' : '0.7'};"></span>
+                                    ${key}: ${value.toFixed(1)}
+                                </div>
+                            `;
+                        });
+                        
+                        tooltip.style("opacity", 1)
+                            .style("left", (event.pageX + 15) + "px")
+                            .style("top", (event.pageY - 20) + "px")
+                            .html(tooltipContent);
+                    }
+                })
+                .on("mouseout", function() {
+                    // Hide vertical line
+                    verticalLine.style("opacity", 0);
+                    horizontalLine.style("opacity", 0);
+                    
+                    // Hide data points and connecting lines
+                    hoverCircles.forEach(circle => {
+                        circle.transition()
+                            .duration(200)
+                            .attr("r", 0)
+                            .style("opacity", 0);
+                    });
+                    
+                    hoverLines.forEach(line => {
+                        line.transition()
+                            .duration(200)
+                            .style("opacity", 0);
+                    });
+                    
+                    // Reset all areas to normal opacity
+                    areaPaths.forEach(path => {
+                        path.transition()
+                            .duration(200)
+                            .style("opacity", 0.5)
+                            .style("filter", "none");
+                    });
+                    
+                    // Hide tooltip
+                    tooltip.style("opacity", 0);
+                });
+
+            // Add axes
+            svg.append("g")
+                .attr("class", "axis x-axis")
+                .attr("transform", `translate(0, ${height})`)
+                .call(d3.axisBottom(xScale)
+                    .tickFormat(d3.format("d"))
+                    .tickValues([1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020]));
+
+            svg.append("g")
+                .attr("class", "axis y-axis")
+                .call(d3.axisLeft(yScale)
+                    .tickValues([0, 2, 4, 6, 8, 10]));
+
+            // Add Y-axis label
+            svg.append("text")
+                .attr("transform", "rotate(-90)")
+                .attr("x", -height / 2)
+                .attr("y", -35)
+                .attr("text-anchor", "middle")
+                .style("font-size", "12px")
+                .text("Frequency");
+
+            // Add X-axis label
+            svg.append("text")
+                .attr("x", width / 2)
+                .attr("y", height + 35)
+                .attr("text-anchor", "middle")
+                .style("font-size", "12px")
+                .text("Year");
+
+            // Create legend inside the graph (top-left corner)
+            const legendGroup = svg.append("g")
+                .attr("class", "legend-group")
+                .attr("transform", `translate(20, 20)`);
+
+            keys.forEach((key, i) => {
+                const legendItem = legendGroup.append("g")
+                    .attr("class", "legend-item")
+                    .attr("transform", `translate(0, ${i * 20})`);
+
+                // Color box
+                legendItem.append("rect")
+                    .attr("x", 0)
+                    .attr("y", -6)
+                    .attr("width", 12)
+                    .attr("height", 12)
+                    .style("fill", colors[i])
+                    .style("opacity", 0.7);
+
+                // Text label
+                legendItem.append("text")
+                    .attr("x", 18)
+                    .attr("y", 0)
+                    .attr("dy", "0.35em")
+                    .style("font-size", "12px")
+                    .style("fill", "#000")
+                    .text(key);
+            });
+
+            // Add black border around the plotting area (drawn last so it's on top)
+            svg.append("rect")
+                .attr("x", 0)
+                .attr("y", 0)
+                .attr("width", width)
+                .attr("height", height)
+                .style("fill", "none")
+                .style("stroke", "#000")
+                .style("stroke-width", "1px");
+
+            // Scroll-triggered animation - left to right fade in
+            const chart3Section = document.querySelector('#chart-3').closest('.chart-section');
+            
+            // Start legend hidden for animation
+            legendGroup.style("opacity", 0);
+            
+            const chart3Observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        // Animate clipping path from left to right
+                        clipPath.transition()
+                            .duration(2000)
+                            .ease(d3.easeQuadOut)
+                            .attr("width", width);
+                        
+                        // Fade in legend after animation
+                        setTimeout(() => {
+                            legendGroup.transition()
+                                .duration(500)
+                                .style("opacity", 1);
+                        }, 1500);
+                        
+                        chart3Observer.unobserve(entry.target);
+                    }
+                });
+            }, {
+                threshold: 0.3
+            });
+            
+            chart3Observer.observe(chart3Section);
+        }
+
+        // --- Chart 4 Code: Probability Density Functions ---
+        {
+            const margin = { top: 40, right: 80, bottom: 60, left: 80 };
+            const width = 650 - margin.left - margin.right;
+            const height = 400 - margin.top - margin.bottom;
+
+            // Create SVG with white background
+            const svg = d3.select("#chart-4")
+                .append("svg")
+                .attr("width", width + margin.left + margin.right)
+                .attr("height", height + margin.top + margin.bottom)
+                .style("background-color", "#f8f8f8")
+                .append("g")
+                .attr("transform", `translate(${margin.left}, ${margin.top})`);
+
+            // Scales - exactly matching the reference image
+            const xScale = d3.scaleLinear().domain([-2, 5]).range([0, width]);
+            const yScale = d3.scaleLinear().domain([0, 0.35]).range([height, 0]);
+
+            // Gaussian distribution function with scaling for exact peak heights
+            const gaussian = (x, mean, std, scale = 1) => scale * (1 / (std * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * Math.pow((x - mean) / std, 2));
+
+            // Function parameters - EXACT match to reference image
+            const func1 = { mean: 0, std: 1.05, scale: 0.6, color: "#FFA500", label: "p(x, y = 0) * v(x)" }; 
+            const func2 = { mean: 1.8, std: 1.05, scale: 0.65, color: "#4682B4", label: "p(x, y = 1) * v(x)" };
+
+            // Generate smooth data points
+            const xValues = d3.range(-2, 5.01, 0.01);
+            const data1 = xValues.map(x => ({ x, y: gaussian(x, func1.mean, func1.std, func1.scale) }));
+            const data2 = xValues.map(x => ({ x, y: gaussian(x, func2.mean, func2.std, func2.scale) }));
+            
+            // Add grid lines - visible light gray
+            xScale.ticks(8).forEach(d => {
+                svg.append("line")
+                    .attr("x1", xScale(d)).attr("x2", xScale(d))
+                    .attr("y1", 0).attr("y2", height)
+                    .style("stroke", "#e5e5e5")
+                    .style("stroke-width", 1);
+            });
+            
+            yScale.ticks(8).forEach(d => {
+                svg.append("line")
+                    .attr("x1", 0).attr("x2", width)
+                    .attr("y1", yScale(d)).attr("y2", yScale(d))
+                    .style("stroke", "#e5e5e5")
+                    .style("stroke-width", 1);
+            });
+
+            // Dark gray intersection area - shaded between the two dotted lines
+            // This area represents the overlap between the two probability distributions
+            // Drawn before curves so curves appear on top
+            const intersectionStart = 0.8;
+            const intersectionEnd = 1.3;
+            
+            // Create data points for the intersection area
+            const darkAreaData = xValues
+                .filter(x => x >= intersectionStart && x <= intersectionEnd)
+                .map(x => ({
+                    x: x,
+                    y1: gaussian(x, func1.mean, func1.std, func1.scale),
+                    y2: gaussian(x, func2.mean, func2.std, func2.scale)
+                }));
+            
+            const darkAreaGenerator = d3.area()
+                .x(d => xScale(d.x))
+                .y0(height)
+                .y1(d => yScale(Math.min(d.y1, d.y2)))
+                .curve(d3.curveMonotoneX);
+
+            svg.append("path")
+                .datum(darkAreaData)
+                .attr("class", "intersection-area")
+                .attr("d", darkAreaGenerator)
+                .style("fill", "#808080")
+                .style("opacity", 0)  // Start hidden for animation
+                .style("stroke", "none");
+
+            // Add function curves with smooth curves
+            const line = d3.line()
+                .x(d => xScale(d.x))
+                .y(d => yScale(d.y))
+                .curve(d3.curveMonotoneX);
+
+            // Create clipping path for left-to-right animation
+            const clipPath = svg.append("defs")
+                .append("clipPath")
+                .attr("id", "chart4-clip")
+                .append("rect")
+                .attr("x", 0)
+                .attr("y", 0)
+                .attr("width", 0)
+                .attr("height", height);
+
+            const curve1 = svg.append("path")
+                .datum(data1)
+                .attr("class", "function-curve curve1")
+                .attr("d", line)
+                .style("stroke", func1.color)
+                .style("stroke-width", "2.5px")
+                .style("fill", "none")
+                .attr("clip-path", "url(#chart4-clip)");
+
+            const curve2 = svg.append("path")
+                .datum(data2)
+                .attr("class", "function-curve curve2")
+                .attr("d", line)
+                .style("stroke", func2.color)
+                .style("stroke-width", "2.5px")
+                .style("fill", "none")
+                .attr("clip-path", "url(#chart4-clip)");
+
+            // Add vertical dashed lines at intersection boundaries
+            // These lines mark the boundaries of the shaded region
+            const leftDashedLine = svg.append("line")
+                .attr("x1", xScale(intersectionStart))
+                .attr("x2", xScale(intersectionStart))
+                .attr("y1", 0)
+                .attr("y2", height)
+                .style("stroke", "#333")
+                .style("stroke-width", "1.5px")
+                .style("stroke-dasharray", "4,4")
+                .style("opacity", 0);  // Start hidden for animation
+
+            const rightDashedLine = svg.append("line")
+                .attr("x1", xScale(intersectionEnd))
+                .attr("x2", xScale(intersectionEnd))
+                .attr("y1", 0)
+                .attr("y2", height)
+                .style("stroke", "#333")
+                .style("stroke-width", "1.5px")
+                .style("stroke-dasharray", "4,4")
+                .style("opacity", 0);  // Start hidden for animation
+
+            // Add axes
+            svg.append("g")
+                .attr("transform", `translate(0, ${height})`)
+                .call(d3.axisBottom(xScale).ticks(8))
+                .selectAll("text")
+                .style("font-size", "11px");
+
+            svg.append("g")
+                .call(d3.axisLeft(yScale).ticks(8).tickFormat(d3.format(".2f")))
+                .selectAll("text")
+                .style("font-size", "11px");
+
+            // Add axis labels
+            svg.append("text")
+                .attr("x", width / 2)
+                .attr("y", height + 40)
+                .attr("text-anchor", "middle")
+                .style("font-size", "13px")
+                .text("x");
+
+            svg.append("text")
+                .attr("transform", "rotate(-90)")
+                .attr("x", -height / 2)
+                .attr("y", -50)
+                .attr("text-anchor", "middle")
+                .style("font-size", "13px")
+                .text("Probability Density");
+
+            // Add legend in top right
+            const legendGroup = svg.append("g")
+                .attr("transform", `translate(${width - 200}, 10)`);
+
+            // Orange line legend
+            const legend1 = legendGroup.append("g");
+            legend1.append("line")
+                .attr("x1", 0)
+                .attr("x2", 35)
+                .attr("y1", 0)
+                .attr("y2", 0)
+                .style("stroke", func1.color)
+                .style("stroke-width", "3px");
+            legend1.append("text")
+                .attr("x", 40)
+                .attr("y", 0)
+                .attr("dy", "0.35em")
+                .style("font-size", "12px")
+                .text(func1.label);
+
+            // Teal line legend
+            const legend2 = legendGroup.append("g")
+                .attr("transform", "translate(0, 20)");
+            legend2.append("line")
+                .attr("x1", 0)
+                .attr("x2", 35)
+                .attr("y1", 0)
+                .attr("y2", 0)
+                .style("stroke", func2.color)
+                .style("stroke-width", "3px");
+            legend2.append("text")
+                .attr("x", 40)
+                .attr("y", 0)
+                .attr("dy", "0.35em")
+                .style("font-size", "12px")
+                .text(func2.label);
+
+            // Tooltip
+            const tooltip = d3.select("#chart4-tooltip");
+
+            // Add vertical line for hover interaction
+            const verticalLine = svg.append("line")
+                .attr("class", "hover-line")
+                .style("stroke", "#666")
+                .style("stroke-width", "1.5px")
+                .style("stroke-dasharray", "3,3")
+                .style("opacity", 0);
+
+            // Add dots on curves at hover point
+            const dot1 = svg.append("circle")
+                .attr("class", "hover-dot dot1")
+                .attr("r", 5)
+                .style("fill", func1.color)
+                .style("stroke", "#fff")
+                .style("stroke-width", "2px")
+                .style("opacity", 0);
+
+            const dot2 = svg.append("circle")
+                .attr("class", "hover-dot dot2")
+                .attr("r", 5)
+                .style("fill", func2.color)
+                .style("stroke", "#fff")
+                .style("stroke-width", "2px")
+                .style("opacity", 0);
+
+            // Add interactive overlay
+            svg.append("rect")
+                .attr("width", width)
+                .attr("height", height)
+                .style("fill", "none")
+                .style("pointer-events", "all")
+                .on("mousemove", function(event) {
+                    const [mouseX, mouseY] = d3.pointer(event, this);
+                    const x = xScale.invert(mouseX);
+                    const y1 = gaussian(x, func1.mean, func1.std, func1.scale);
+                    const y2 = gaussian(x, func2.mean, func2.std, func2.scale);
+                    
+                    // Show vertical line
+                    verticalLine
+                        .attr("x1", mouseX)
+                        .attr("x2", mouseX)
+                        .attr("y1", 0)
+                        .attr("y2", height)
+                        .style("opacity", 0.8);
+
+                    // Show dots on curves
+                    dot1
+                        .attr("cx", mouseX)
+                        .attr("cy", yScale(y1))
+                        .style("opacity", 1);
+
+                    dot2
+                        .attr("cx", mouseX)
+                        .attr("cy", yScale(y2))
+                        .style("opacity", 1);
+
+                    // Highlight curves on hover
+                    curve1.style("stroke-width", "3.5px").style("opacity", 1);
+                    curve2.style("stroke-width", "3.5px").style("opacity", 1);
+                    
+                    // Show tooltip
+                    tooltip.style("opacity", 1)
+                        .style("left", (event.pageX + 15) + "px")
+                        .style("top", (event.pageY - 20) + "px")
+                        .html(`
+                            <div style="font-weight: bold; margin-bottom: 5px;">x = ${x.toFixed(2)}</div>
+                            <div style="color: ${func1.color}; margin: 3px 0;">
+                                ${func1.label}: ${y1.toFixed(3)}
+                            </div>
+                            <div style="color: ${func2.color}; margin: 3px 0;">
+                                ${func2.label}: ${y2.toFixed(3)}
+                            </div>
+                        `);
+                })
+                .on("mouseout", function() {
+                    // Hide vertical line
+                    verticalLine.style("opacity", 0);
+                    
+                    // Hide dots
+                    dot1.style("opacity", 0);
+                    dot2.style("opacity", 0);
+                    
+                    // Reset curve styles
+                    curve1.style("stroke-width", "2.5px").style("opacity", 0.9);
+                    curve2.style("stroke-width", "2.5px").style("opacity", 0.9);
+                    
+                    // Hide tooltip
+                    tooltip.style("opacity", 0);
+                });
+
+            // Scroll-triggered animation
+            const chart4Section = document.querySelector('#chart-4').closest('.chart-section');
+            
+            const chart4Observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        // Animate clipping path from left to right (curves drawing)
+                        clipPath.transition()
+                            .duration(2000)
+                            .ease(d3.easeQuadOut)
+                            .attr("width", width);
+                        
+                        // Animate intersection area fade in
+                        svg.select(".intersection-area")
+                            .style("opacity", 0)
+                            .transition()
+                            .duration(1500)
+                            .delay(1000)
+                            .style("opacity", 0.5);
+                        
+                        // Animate vertical dashed lines fade in at the same time as shaded region
+                        // These lines mark the boundaries of the shaded region
+                        leftDashedLine
+                            .transition()
+                            .duration(1500)
+                            .delay(1000)
+                            .style("opacity", 1);
+                        
+                        rightDashedLine
+                            .transition()
+                            .duration(1500)
+                            .delay(1000)
+                            .style("opacity", 1);
+                        
+                        chart4Observer.unobserve(entry.target);
+                    }
+                });
+            }, {
+                threshold: 0.3
+            });
+            
+            chart4Observer.observe(chart4Section);
+        }
+
+        // --- Chart 5 Code: Optimization Route ---
+        {
+            const margin = { top: 20, right: 20, bottom: 20, left: 20 };
+            const width = 480 - margin.left - margin.right;
+            const height = 480 - margin.top - margin.bottom;
+
+            // Create SVG
+            const svg = d3.select("#chart-5")
+                .append("svg")
+                .attr("width", width + margin.left + margin.right)
+                .attr("height", height + margin.top + margin.bottom)
+                .append("g")
+                .attr("transform", `translate(${margin.left}, ${margin.top})`);
+
+            // Grid parameters - matching the reference image exactly
+            const gridSpacing = 30;
+            const gridCols = Math.floor(width / gridSpacing);
+            const gridRows = Math.floor(height / gridSpacing);
+
+            // Helper function to convert pixel coordinates to grid coordinates
+            const toGridCoords = (px, py) => {
+                const gridX = Math.round(px / gridSpacing);
+                const gridY = Math.round(py / gridSpacing);
+                return { gridX, gridY };
+            };
+
+            // Create grid
+            for (let i = 0; i <= gridCols; i++) {
+                svg.append("line")
+                    .attr("class", "grid-line")
+                    .attr("x1", i * gridSpacing)
+                    .attr("x2", i * gridSpacing)
+                    .attr("y1", 0)
+                    .attr("y2", height);
+            }
+            for (let i = 0; i <= gridRows; i++) {
+                svg.append("line")
+                    .attr("class", "grid-line")
+                    .attr("x1", 0)
+                    .attr("x2", width)
+                    .attr("y1", i * gridSpacing)
+                    .attr("y2", i * gridSpacing);
+            }
+
+            // Route points positioned exactly as in the reference image
+            const routePoints = [
+                { x: 60, y: 360, label: "random start", type: "start", symbol: "" },
+                { x: 270, y: 180, label: "x", type: "intermediate", symbol: "x" },
+                { x: 390, y: 150, label: "x'", type: "destination", symbol: "x'" }
+            ];
+
+            // Tooltip
+            const tooltip = d3.select("#optimization-tooltip");
+
+            // Create covered space area (light blue shaded band around the path)
+            const pathData = `M 60,360 Q 90,320 120,280 Q 150,240 180,210 Q 210,190 240,180 Q 255,175 270,180 Q 300,185 330,175 Q 360,165 390,150`;
+            
+            // Create a wider path for the covered space using stroke-width
+            const coveredSpacePath = svg.append("path")
+                .attr("class", "covered-space")
+                .attr("d", pathData)
+                .style("stroke", "#87CEEB")
+                .style("stroke-width", "25px")
+                .style("fill", "none")
+                .style("opacity", 0)
+                .style("stroke-linecap", "round")
+                .style("stroke-linejoin", "round");
+
+            // Create the diagonal line from bottom-left to "random start"
+            const diagonalLine = svg.append("line")
+                .attr("class", "route-path")
+                .attr("x1", 30)
+                .attr("y1", 420)
+                .attr("x2", 60)
+                .attr("y2", 360)
+                .style("stroke", "#333")
+                .style("stroke-width", "2px")
+                .style("opacity", 0);
+
+            // Create a temporary path element to calculate points along the curve
+            const tempPath = svg.append("path")
+                .attr("d", pathData)
+                .style("opacity", 0)
+                .style("pointer-events", "none");
+            
+            // Calculate points along the path for arrows
+            const pathLength = tempPath.node().getTotalLength();
+            const arrowSpacing = 35; // Space between arrows
+            const numArrows = Math.floor(pathLength / arrowSpacing);
+            const arrowData = [];
+            
+            for (let i = 0; i <= numArrows; i++) {
+                const distance = i * arrowSpacing;
+                if (distance <= pathLength) {
+                    const point = tempPath.node().getPointAtLength(distance);
+                    // Get next point to calculate direction
+                    const nextDistance = Math.min(distance + 5, pathLength);
+                    const nextPoint = tempPath.node().getPointAtLength(nextDistance);
+                    // Calculate angle in degrees
+                    const angle = Math.atan2(nextPoint.y - point.y, nextPoint.x - point.x) * 180 / Math.PI;
+                    arrowData.push({
+                        x: point.x,
+                        y: point.y,
+                        rotation: angle
+                    });
+                }
+            }
+            
+            // Remove temporary path
+            tempPath.remove();
+            
+            // Create arrows along the path instead of a continuous line
+            const arrowGroup = svg.append("g")
+                .attr("class", "arrow-group");
+            
+            const arrows = arrowGroup.selectAll(".arrow")
+                .data(arrowData)
+                .enter()
+                .append("path")
+                .attr("class", "arrow route-path")
+                .attr("d", "M0,-3 L8,0 L0,3")
+                .attr("transform", d => `translate(${d.x}, ${d.y}) rotate(${d.rotation})`)
+                .style("fill", "#4682B4")
+                .style("opacity", 0)
+                .style("cursor", "pointer")
+                .on("mouseover", function(event, d) {
+                    // Highlight arrows on hover
+                    const scale = 1.3;
+                    d3.select(this)
+                        .transition()
+                        .duration(200)
+                        .style("opacity", 1)
+                        .attr("transform", `translate(${d.x}, ${d.y}) rotate(${d.rotation}) scale(${scale})`);
+                    
+                    // Show path details in tooltip
+                    const pathDistance = (pathLength / 10).toFixed(1); // Approximate distance
+                    tooltip.style("opacity", 1)
+                        .style("left", (event.pageX + 15) + "px")
+                        .style("top", (event.pageY - 20) + "px")
+                        .html(`
+                            <div style="font-weight: bold; margin-bottom: 5px;">Optimized Route</div>
+                            <div>Path Length: ~${pathDistance} units</div>
+                            <div>Coverage: Active</div>
+                            <div style="margin-top: 5px; font-size: 10px; color: #aaa;">Hover over points for coordinates</div>
+                        `);
+                })
+                .on("mouseout", function(event, d) {
+                    d3.select(this)
+                        .transition()
+                        .duration(200)
+                        .style("opacity", 0.7)
+                        .attr("transform", `translate(${d.x}, ${d.y}) rotate(${d.rotation})`);
+                    tooltip.style("opacity", 0);
+                });
+
+            // Add route points with enhanced hover interactions
+            const points = svg.selectAll(".route-point")
+                .data(routePoints)
+                .enter()
+                .append("g")
+                .attr("class", "route-point-group");
+
+            // Add circles for points
+            points.append("circle")
+                .attr("class", "route-point")
+                .attr("cx", d => d.x)
+                .attr("cy", d => d.y)
+                .attr("r", 4)
+                .style("fill", d => d.type === "start" ? "#333" : d.type === "destination" ? "#B22222" : "#4682B4")
+                .style("stroke", "#fff")
+                .style("stroke-width", "2px")
+                .style("opacity", 0)
+                .style("cursor", "pointer")
+                .on("mouseover", function(event, d) {
+                    // Animate point expansion
+                    d3.select(this)
+                        .transition()
+                        .duration(300)
+                        .attr("r", 8)
+                        .style("stroke-width", "3px");
+                    
+                    // Calculate grid coordinates
+                    const gridCoords = toGridCoords(d.x, d.y);
+                    
+                    // Calculate distance to destination
+                    const distance = d.type === "destination" ? 
+                        Math.sqrt(Math.pow(390-60, 2) + Math.pow(150-360, 2)).toFixed(1) : 
+                        d.type === "intermediate" ?
+                        Math.sqrt(Math.pow(390-d.x, 2) + Math.pow(150-d.y, 2)).toFixed(1) :
+                        Math.sqrt(Math.pow(390-60, 2) + Math.pow(150-360, 2)).toFixed(1);
+                    
+                    // Show enhanced tooltip with grid coordinates
+                    tooltip.style("opacity", 1)
+                        .style("left", (event.pageX + 15) + "px")
+                        .style("top", (event.pageY - 20) + "px")
+                        .html(`
+                            <div style="font-weight: bold; margin-bottom: 8px; font-size: 14px;">${d.label}</div>
+                            <div style="margin: 4px 0;"><strong>Pixel Coordinates:</strong> (${d.x}, ${d.y})</div>
+                            <div style="margin: 4px 0; color: #4682B4;"><strong>Grid Coordinates:</strong> (${gridCoords.gridX}, ${gridCoords.gridY})</div>
+                            <div style="margin: 4px 0;"><strong>Type:</strong> ${d.type}</div>
+                            <div style="margin: 4px 0;"><strong>Distance to destination:</strong> ${distance} units</div>
+                        `);
+                })
+                .on("mouseout", function(event, d) {
+                    // Animate point back to normal size
+                    d3.select(this)
+                        .transition()
+                        .duration(300)
+                        .attr("r", 4)
+                        .style("stroke-width", "2px");
+                    tooltip.style("opacity", 0);
+                });
+
+            // Add labels positioned exactly as in the image
+            const labelData = [
+                { x: 60, y: 340, text: "random start", anchor: "middle" },
+                { x: 280, y: 170, text: "x", anchor: "start" },
+                { x: 400, y: 140, text: "x'", anchor: "start" }
+            ];
+
+            const labels = svg.selectAll(".route-label")
+                .data(labelData)
+                .enter()
+                .append("text")
+                .attr("class", "route-label")
+                .attr("x", d => d.x)
+                .attr("y", d => d.y)
+                .attr("text-anchor", d => d.anchor)
+                .text(d => d.text)
+                .style("font-size", "12px")
+                .style("font-style", d => d.text === "random start" ? "italic" : "normal")
+                .style("opacity", 0);
+
+            // Add "converge" label positioned along the curved path
+            svg.append("text")
+                .attr("class", "route-label converge-label")
+                .attr("x", 200)
+                .attr("y", 250)
+                .attr("text-anchor", "middle")
+                .text("converge")
+                .style("font-size", "11px")
+                .style("fill", "#4682B4")
+                .style("font-style", "italic")
+                .style("opacity", 0);
+
+            // Add "Covered Space" and "No Coverage" labels
+            svg.append("text")
+                .attr("class", "coverage-label")
+                .attr("x", 220)
+                .attr("y", 220)
+                .attr("text-anchor", "middle")
+                .attr("transform", "rotate(-25 220 220)")
+                .text("Covered Space")
+                .style("font-size", "11px")
+                .style("fill", "#4682B4")
+                .style("font-style", "italic")
+                .style("opacity", 0);
+
+            svg.append("text")
+                .attr("class", "no-coverage-label")
+                .attr("x", 150)
+                .attr("y", 320)
+                .attr("text-anchor", "middle")
+                .attr("transform", "rotate(-25 150 320)")
+                .text("No Coverage")
+                .style("font-size", "11px")
+                .style("fill", "#666")
+                .style("font-style", "italic")
+                .style("opacity", 0);
+
+
+            // Add interactive overlay for showing coordinates anywhere on the grid
+            // Place it behind other elements but make it capture events when not over interactive elements
+            const overlay = svg.insert("rect", ":first-child")
+                .attr("width", width)
+                .attr("height", height)
+                .style("fill", "none")
+                .style("pointer-events", "all")
+                .style("cursor", "crosshair");
+            
+            // Add mousemove to SVG container to show coordinates when not over interactive elements
+            svg.on("mousemove", function(event) {
+                const target = event.target;
+                const isInteractive = target.classList.contains('route-point') || 
+                                    target.classList.contains('route-path') ||
+                                    target.classList.contains('arrow') ||
+                                    target.classList.contains('covered-space');
+                
+                if (!isInteractive) {
+                    const [mouseX, mouseY] = d3.pointer(event, this);
+                    const gridCoords = toGridCoords(mouseX, mouseY);
+                    
+                    // Show subtle coordinate indicator only if tooltip is not already showing (from interactive elements)
+                    const currentOpacity = parseFloat(tooltip.style("opacity")) || 0;
+                    if (currentOpacity < 0.8) {
+                        tooltip.style("opacity", 0.6)
+                            .style("left", (event.pageX + 15) + "px")
+                            .style("top", (event.pageY - 20) + "px")
+                            .html(`
+                                <div style="font-size: 11px;">
+                                    <strong>Grid:</strong> (${gridCoords.gridX}, ${gridCoords.gridY})<br>
+                                    <strong>Pixel:</strong> (${Math.round(mouseX)}, ${Math.round(mouseY)})
+                                </div>
+                            `);
+                    }
+                }
+            })
+            .on("mouseout", function() {
+                // Only hide if we're not showing another tooltip
+                const currentOpacity = parseFloat(tooltip.style("opacity")) || 0;
+                if (currentOpacity < 0.8) {
+                    tooltip.style("opacity", 0);
+                }
+            });
+
+            // Scroll-triggered animation
+            const chart5Section = document.querySelector('#chart-5').closest('.chart-section');
+            
+            const chart5Observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        // 1. Show points with staggered animation
+                        points.select("circle")
+                            .transition()
+                            .duration(800)
+                            .delay((d, i) => i * 200)
+                            .style("opacity", 1);
+                        
+                        // 2. Draw diagonal line to random start
+                        diagonalLine.transition()
+                            .duration(800)
+                            .delay(600)
+                            .style("opacity", 0.6);
+                        
+                        // 3. Animate covered space area first (fade in)
+                        coveredSpacePath.transition()
+                            .duration(1500)
+                            .delay(1000)
+                            .style("opacity", 0.3);
+                        
+                        // 4. Show arrows along the path with staggered animation (replacing the continuous line)
+                        arrows.transition()
+                            .duration(400)
+                            .delay((d, i) => 1200 + i * 100)
+                            .style("opacity", 0.7);
+                        
+                        // 5. Show labels with fade in
+                        labels.transition()
+                            .duration(600)
+                            .delay(3000)
+                            .style("opacity", 1);
+                        
+                        // 6. Show converge label
+                        svg.select(".converge-label")
+                            .transition()
+                            .duration(600)
+                            .delay(3200)
+                            .style("opacity", 1);
+                        
+                        // 7. Show coverage labels
+                        svg.select(".coverage-label")
+                            .transition()
+                            .duration(600)
+                            .delay(3500)
+                            .style("opacity", 0.8);
+                        
+                        svg.select(".no-coverage-label")
+                            .transition()
+                            .duration(600)
+                            .delay(3600)
+                            .style("opacity", 0.6);
+                        
+                        chart5Observer.unobserve(entry.target);
+                    }
+                });
+            }, {
+                threshold: 0.3
+            });
+            
+            chart5Observer.observe(chart5Section);
+        }
+    </script>
+
+</body>
+</html>
